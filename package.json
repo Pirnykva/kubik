@@ -3,10 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "test": "node tests/dice.cjs && node tests/dom.cjs && node tests/motion.cjs"
+    "test": "node tests/dice.cjs && node tests/dom.cjs && node tests/motion.cjs",
+    "test:layout": "node tests/layout.cjs"
   },
   "devDependencies": {
     "css-tree": "3.2.1",
-    "jsdom": "26.1.0"
+    "jsdom": "26.1.0",
+    "playwright": "1.62.1"
   }
 }
