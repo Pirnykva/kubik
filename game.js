@@ -13,7 +13,7 @@ function rollDie() {
 
 function validRoll(entry) {
   const face = n => Number.isInteger(n) && n >= 1 && n <= 6;
-  return !!entry && face(entry.a) && face(entry.b) &&
+  return !!entry && face(entry.a) && (entry.count === 1 ? entry.b === undefined : face(entry.b)) &&
     Number.isFinite(entry.time) && entry.time >= 0 && entry.time <= 8.64e15;
 }
 
@@ -71,14 +71,39 @@ toggleSetting('theme', false, 'ночную тему', night => {
   $('meta[name="theme-color"]').content = night ? '#081836' : '#277ce4';
 });
 
-function showResult({ a, b }) {
+const quantity = $('#quantity');
+let count = 2;
+try {
+  if (localStorage.getItem('kub.count') === '1') count = 1;
+} catch { /* Storage is optional. */ }
+
+function showResult({ a, b }, announceRoll = false) {
   dice[0].dataset.value = a;
-  dice[1].dataset.value = b;
-  sum.textContent = a + b;
-  const prefix = rollNumber ? 'Бросок ' + rollNumber + '. ' : '';
-  $('#result').textContent = prefix + 'Выпало ' + a + ' и ' + b + '. Сумма ' + (a + b) + '.';
+  if (b !== undefined) dice[1].dataset.value = b;
+  sum.textContent = a + (b ?? 0);
+  const prefix = announceRoll ? 'Бросок ' + rollNumber + '. ' : '';
+  $('#result').textContent = prefix + (count === 1 ? 'Выпало ' + a + '.' :
+    'Выпало ' + a + ' и ' + b + '. Сумма ' + (a + b) + '.');
 }
-if (rolls.length) showResult(rolls[0]);
+
+function renderMode() {
+  const single = count === 1;
+  quantity.querySelector('input[value="' + count + '"]').checked = true;
+  document.body.classList.toggle('single', single);
+  dice[1].hidden = single;
+  $('.score span').textContent = single ? 'Выпало' : 'Сумма';
+  $('#roll-label').textContent = single ? 'Бросить кубик' : 'Бросить кубики';
+  $('.dice').setAttribute('aria-label', single ? 'Бросить кубик' : 'Бросить оба кубика');
+  // Records saved before the mode selector always contain two dice.
+  showResult(rolls.find(r => (r.count ?? 2) === count) ?? (single ? { a: 3 } : { a: 3, b: 5 }));
+}
+
+quantity.addEventListener('change', event => {
+  count = Number(event.target.value);
+  save('count', count);
+  renderMode();
+});
+renderMode();
 
 function toss(die, side, value) {
   const sign = side ? 1 : -1;
@@ -127,25 +152,31 @@ function toss(die, side, value) {
 
 async function roll() {
   if (rolling || journal.open) return;
-  const entry = { a: rollDie(), b: rollDie(), time: Date.now() };
+  const entry = { a: rollDie(), time: Date.now() };
+  if (count === 1) entry.count = 1;
+  else entry.b = rollDie();
+  quantity.disabled = true;
   rolling = true;
   rollNumber++;
-  if (soundOn()) window.diceSound?.play();
+  if (soundOn()) window.diceSound?.play(count);
   const motion = !reduce.matches && typeof dice[0].animate === 'function';
   if (motion) {
     document.body.classList.add('rolling');
-    await Promise.all([toss(dice[0], 0, entry.a), toss(dice[1], 1, entry.b)]);
+    const throws = [toss(dice[0], 0, entry.a)];
+    if (count === 2) throws.push(toss(dice[1], 1, entry.b));
+    await Promise.all(throws);
     document.body.classList.remove('rolling');
     sum.animate([{ opacity: .4, transform: 'scale(.8)' },
       { opacity: 1, transform: 'scale(1.06)', offset: .65 }, { transform: 'scale(1)' }],
       { duration: 235, easing: 'ease-out' });
   }
-  showResult(entry);
+  showResult(entry, true);
   rolls.unshift(entry);
   rolls.length = Math.min(MAX_HISTORY, rolls.length);
   save('history', rolls);
   if (journal.open) renderHistory();
   rolling = false;
+  quantity.disabled = false;
 }
 
 rollButton.addEventListener('click', roll);
@@ -181,7 +212,7 @@ function renderHistory() {
     row.append(stamp);
     const pair = document.createElement('span');
     pair.className = 'mini-pair';
-    for (const n of [a,b]) {
+    for (const n of b === undefined ? [a] : [a, b]) {
       const mini = dice[0].firstElementChild.cloneNode(true);
       mini.dataset.value = n;
       mini.setAttribute('role', 'img');
@@ -189,7 +220,7 @@ function renderHistory() {
       pair.append(mini);
     }
     const total = document.createElement('strong');
-    total.textContent = a+b;
+    total.textContent = a + (b ?? 0);
     row.append(pair, total);
     list.append(row);
   }

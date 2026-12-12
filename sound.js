@@ -8,7 +8,7 @@
     source = null;
   }
 
-  function play() {
+  function play(count = 2) {
     const Audio = window.AudioContext || window.webkitAudioContext;
     if (!Audio) return;
     try {
@@ -21,6 +21,7 @@
 
       // Slightly stagger the two dice. Each bounce is shorter and quieter.
       [[0.04, 0.265, 0.425, 0.536, 0.613], [0.098, 0.318, 0.475, 0.59, 0.665]]
+        .slice(0, count)
         .forEach((times, side) => times.forEach((time, i) => {
           const offset = Math.floor(rate * (time + 0.012 * Math.random()));
           const pitch = 2 * Math.PI * (900 + Math.random() * 290);
@@ -32,7 +33,7 @@
             const click = 0.17 * (Math.random() - 0.5) * Math.exp(-530 * t);
             const sample = level * (thud + tap * Math.exp(-235 * t) + click);
             channels[side][offset + n] += sample;
-            channels[1 - side][offset + n] += 0.69 * sample;
+            channels[1 - side][offset + n] += (count === 1 ? 1 : 0.69) * sample;
           }
         }));
 

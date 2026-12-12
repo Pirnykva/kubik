@@ -7,7 +7,7 @@ const { join } = require('node:path');
 const { chromium } = require('playwright');
 
 const sizes = [
-  [320, 480], [320, 568], [360, 640], [375, 667], [390, 844], [393, 852],
+  [540, 320], [768, 651], [821, 660], [320, 480], [320, 568], [360, 640], [375, 667], [390, 844], [393, 852],
   [414, 896], [430, 932], [480, 320], [568, 320], [640, 360], [667, 375],
   [812, 375], [844, 390], [932, 430], [600, 960], [768, 1024], [820, 1180],
   [1024, 768], [1024, 600], [1024, 1366], [1280, 720], [1280, 800],
@@ -34,7 +34,7 @@ function testServer() {
 
 function checkLayout() {
   const rect = selector => document.querySelector(selector).getBoundingClientRect();
-  const elements = ['h1', '.tools', '.score', '.die', '.die + .die', '#roll'];
+  const elements = ['h1', '.tools', '#quantity', '.score', '.die', '.die + .die', '#roll'].filter(selector => rect(selector).width);
   const errors = [];
   for (const [i, selector] of elements.entries()) {
     const a = rect(selector);
@@ -67,9 +67,19 @@ async function test() {
     });
     await page.goto('http://127.0.0.1:' + server.address().port + '/kubik/index.html');
     await page.evaluate(async () => { await document.fonts.ready; });
-    for (const [width, height] of sizes) {
-      await page.setViewportSize({ width, height });
-      assert.deepEqual(await page.evaluate(checkLayout), [], width + ' × ' + height);
+    for (const count of [2, 1]) {
+      await page.locator('#quantity input[value="' + count + '"]').check();
+      assert.equal(await page.locator('.die:visible').count(), count);
+      for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height });
+        assert.deepEqual(await page.evaluate(checkLayout), [], width + ' × ' + height);
+        if (process.env.UPDATE_SCREENSHOTS && count === 2 &&
+          ((width === 390 && height === 844) || (width === 1366 && height === 768))) {
+          await page.mouse.move(0, 0);
+          await page.waitForTimeout(400);
+          await page.screenshot({path: 'design/' + (width === 390 ? 'mobile' : 'desktop') + '.png'});
+        }
+      }
     }
     await page.setViewportSize({ width: 390, height: 844 });
     for (const [i, selector] of ['#roll', '.dice'].entries()) {
@@ -77,7 +87,17 @@ async function test() {
       await page.locator('body.rolling').waitFor({ state: 'detached' });
       await page.locator('#history').click();
       assert.equal(await page.locator('.entries li').count(), i + 1);
+      assert.equal(await page.locator('.entries li').first().locator('.mini-pair > *').count(), i + 1);
       await page.locator('#close').click();
+      if (i === 0) {
+        const value = await page.locator('.die:visible').getAttribute('data-value');
+        assert.equal(await page.locator('#sum').textContent(), value);
+        await page.reload();
+        assert.equal(await page.locator('.die:visible').count(), 1);
+        assert.equal(await page.locator('#sum').textContent(), value);
+        await page.locator('#quantity input[value="2"]').check();
+        assert.equal(await page.locator('#sum').textContent(), '8');
+      }
       await page.locator('#theme').click();
       assert.equal(await page.locator('#theme').getAttribute('aria-pressed'), String(i === 0));
     }

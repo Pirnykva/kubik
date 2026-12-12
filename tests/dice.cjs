@@ -55,6 +55,9 @@ for (let a = 1; a <= 6; a++) {
   for (let b = 1; b <= 6; b++) assert.ok(validRoll({ a, b, time: Date.now() }));
 }
 assert.ok(validRoll(good));
+assert.ok(validRoll({ a: 6, count: 1, time: 0 }));
+assert.ok(!validRoll({ a: 0, count: 1, time: 0 }));
+assert.ok(!validRoll({ a: 1, b: 2, count: 1, time: 0 }));
 const invalid = [null, false, '', 0, [], {}, { a: 1, b: 2 }, { time: 42 }];
 for (const key of ['a','b']) {
   for (const v of [0, -1, 7, 2.5, '3', true, null, undefined, {}, [], NaN, Infinity])
